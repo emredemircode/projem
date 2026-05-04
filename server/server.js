@@ -1,14 +1,14 @@
 const express = require('express');
 const cors = require('cors');
-const sqlite3 = require('sqlite3').verbose();
+const Database = require('better-sqlite3');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 // Veritabanı
-const db = new sqlite3.Database('./offers.db');
-db.run(`CREATE TABLE IF NOT EXISTS offers (
+const db = new Database('./offers.db');
+db.exec(`CREATE TABLE IF NOT EXISTS offers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT,
   email TEXT,
@@ -18,22 +18,18 @@ db.run(`CREATE TABLE IF NOT EXISTS offers (
 
 // GET /offers
 app.get('/offers', (req, res) => {
-  db.all('SELECT * FROM offers ORDER BY created_at DESC', [], (err, rows) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json(rows);
-  });
+  const rows = db.prepare('SELECT * FROM offers ORDER BY created_at DESC').all();
+  res.json(rows);
 });
 
 // POST /offers
 app.post('/offers', (req, res) => {
   const { name, email, message } = req.body;
-  db.run('INSERT INTO offers (name, email, message) VALUES (?, ?, ?)', [name, email, message], function(err) {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ id: this.lastID });
-  });
+  const stmt = db.prepare('INSERT INTO offers (name, email, message) VALUES (?, ?, ?)');
+  const info = stmt.run(name, email, message);
+  res.json({ id: info.lastInsertRowid });
 });
 
-// Ana sayfa
 app.get('/', (req, res) => {
   res.send('VoidWalker API çalışıyor');
 });
