@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 
+const API_URL = 'https://voidwalker-api.onrender.com';
+
 function App() {
   const [apiStatus, setApiStatus] = useState('');
   const [currentPage, setCurrentPage] = useState('home');
@@ -8,30 +10,36 @@ function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [adminPass, setAdminPass] = useState('');
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
+  const [offers, setOffers] = useState([]);
 
   useEffect(() => {
-    axios.get('http://localhost:5000/')
+    axios.get(`${API_URL}/`)
       .then(res => setApiStatus(res.data))
       .catch(() => setApiStatus('API bağlantısı kurulamadı'));
-
-    const handleKeyDown = (e) => {
-      if (e.ctrlKey && e.shiftKey && e.key === 'A') {
-        setCurrentPage('admin');
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (showAdmin) {
+      axios.get(`${API_URL}/offers`)
+        .then(res => setOffers(res.data))
+        .catch(err => console.log('Teklifler alınamadı', err));
+    }
+  }, [showAdmin]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    alert('Mesajınız alındı. En kısa sürede dönüş yapılacak.');
-    setShowModal(false);
-    setFormData({ name: '', email: '', message: '' });
+    try {
+      await axios.post(`${API_URL}/offers`, formData);
+      alert('Mesajınız alındı. En kısa sürede dönüş yapılacak.');
+      setShowModal(false);
+      setFormData({ name: '', email: '', message: '' });
+    } catch (err) {
+      alert('Gönderim başarısız oldu. Lütfen tekrar deneyin.');
+    }
   };
 
   const handleAdminLogin = (e) => {
@@ -39,6 +47,17 @@ function App() {
     if (adminPass === 'Eds.1234') setShowAdmin(true);
     else alert('Şifre hatalı');
   };
+
+  const handleKeyDown = (e) => {
+    if (e.ctrlKey && e.shiftKey && e.key === 'A') {
+      setCurrentPage('admin');
+    }
+  };
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const prices = [
     { name: 'Başlangıç', price: '5.000 TL', features: ['Kurumsal Web Sitesi', 'Mobil Uyumlu', '5 Sayfa'] },
@@ -148,7 +167,15 @@ function App() {
           ) : (
             <div className="bg-white/10 backdrop-blur-md p-6 rounded-xl max-w-2xl mx-auto border border-white/30 shadow-2xl">
               <h2 className="text-3xl font-bold mb-4 text-center">Admin Paneli</h2>
-              <p className="text-gray-200">📬 Gelen talepler burada listelenecek.</p>
+              <p className="text-gray-300 mb-4">📬 Gelen Talepler:</p>
+              {offers.length === 0 && <p className="text-gray-400">Henüz talep yok.</p>}
+              {offers.map(offer => (
+                <div key={offer.id} className="bg-gray-800 p-3 rounded-lg mb-3">
+                  <p><strong>{offer.name}</strong> ({offer.email})</p>
+                  <p className="text-sm text-gray-300">{offer.message}</p>
+                  <p className="text-xs text-gray-400">{offer.created_at}</p>
+                </div>
+              ))}
               <button onClick={() => setShowAdmin(false)} className="mt-4 text-cyan-400 hover:underline">Çıkış</button>
             </div>
           )}
